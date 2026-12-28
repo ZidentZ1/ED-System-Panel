@@ -1,0 +1,17 @@
+# User configuration & runtime state
+config.json
+config.backup.json
+webhook_retry_queue.json
+
+# Build outputs
+build/
+dist/
+installer_out/
+*.spec
+*.exe
+
+# Python cache & virtualenvs
+__pycache__/
+*.py[cod]
+.venv/
+venv/
