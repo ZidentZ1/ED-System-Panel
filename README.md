@@ -11,6 +11,11 @@ A Python desktop application featuring a `customtkinter` GUI, a Windows system t
 - **Rotating Lines:** Select **`+ another line (they take turns)`** to rotate between text variations at each update interval.
 - **Empty Image Defaults (`""`):** The application works without uploaded image assets. After uploading assets to the Discord Developer Portal, enter their asset keys in the GUI.
 - **System Tray:** Minimize the application to the Windows system tray. Available actions include *Show Window, Start/Stop RPC,* and *Quit*.
+<img width="240" height="228" alt="example1" src="https://github.com/user-attachments/assets/884bc8cd-d196-404a-97ad-ec2edc739a90" />
+<img width="265" height="158" alt="example2" src="https://github.com/user-attachments/assets/28e5048b-9792-446b-9d88-7c50836c3ac5" />
+<img width="267" height="133" alt="example3" src="https://github.com/user-attachments/assets/c4bbf1ab-07b3-4f52-972c-6074d7b18e62" />
+<img width="1920" height="1011" alt="example4" src="https://github.com/user-attachments/assets/8d176539-f1a5-43e8-9ab2-8a2e164d2402" />
+<img width="475" height="541" alt="example5" src="https://github.com/user-attachments/assets/84e81337-93c0-48d1-a222-8b985725feba" />
 
 ---
 
