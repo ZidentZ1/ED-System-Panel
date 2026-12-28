@@ -1,21 +1,22 @@
 # Elite Dangerous Discord Rich Presence (GUI)
 
-Aplikasi desktop Python dengan **GUI `customtkinter`**, **System Tray (`pystray`)**, pembaca log **Journal + `Status.json` real-time**, dukungan **Fleet Carrier**, dan editor template ala **ED Companion**.
+A Python desktop application featuring a `customtkinter` GUI, a Windows system tray, real-time Elite Dangerous Journal and `Status.json` monitoring, Fleet Carrier support, and an ED Companion-style template editor.
 
-## Fitur Utama
-- **Live Preview Kartu Discord:** Klik langsung *Top line*, *Second line*, *Big picture*, atau *Small picture* untuk langsung mengedit slot tersebut. Gunakan dropdown **Test Trigger** untuk simulasi aktivitas tanpa membuka game.
-- **Pick a Style & Share (Privacy):** 7 preset cepat (*Default, Explorer, Trader, Miner, Combat, Minimal, Private*) + opsi menyembunyikan lokasi, kapal, atau nama Commander.
-- **Editor `LINES FOR` per Aktivitas:** Atur *Every activity* sebagai dasar, lalu *override* khusus untuk 14 aktivitas spesifik (termasuk *Docked on a fleet carrier* dan deteksi **Carrier milik sendiri** via `CarrierStats`).
-- **Token / Chip Builder + `+ Text`:** Susun teks dari kategori *Where, Ship & You, This Session, Ship Status, Route, Fleet Carrier*, geser urutan dengan `◀/▶`, dan hapus dengan `✕`.
-- **Rotating Lines:** Klik **`+ another line (they take turns)`** untuk menampilkan variasi teks bergantian tiap interval update.
-- **Default Gambar Kosong (`""`):** Aman dijalankan tanpa upload aset gambar dulu. Begitu Anda upload ke Discord Developer Portal, tinggal isi *asset key*-nya di GUI.
-- **System Tray:** Bisa diperkecil ke tray Windows (*Show Window, Start/Stop RPC, Quit*).
+## Key Features
+
+- **Live Discord Card Preview:** Click *Top line*, *Second line*, *Big picture*, or *Small picture* to edit each slot directly. Use the **Test Trigger** dropdown to simulate activities without launching the game.
+- **Pick a Style & Share (Privacy):** Choose from seven quick presets: *Default, Explorer, Trader, Miner, Combat, Minimal,* and *Private*. You can also hide your location, ship, or Commander name.
+- **Activity-Specific LINES FOR Editor:** Set *Every activity* as the default, then create overrides for 14 specific activities. This includes *Docked on a fleet carrier* and detection of your own Fleet Carrier through `CarrierStats`.
+- **Token / Chip Builder + `+ Text`:** Build text from the *Where, Ship & You, This Session, Ship Status, Route,* and *Fleet Carrier* categories. Reorder items with `◀/▶` or remove them with `✕`.
+- **Rotating Lines:** Select **`+ another line (they take turns)`** to rotate between text variations at each update interval.
+- **Empty Image Defaults (`""`):** The application works without uploaded image assets. After uploading assets to the Discord Developer Portal, enter their asset keys in the GUI.
+- **System Tray:** Minimize the application to the Windows system tray. Available actions include *Show Window, Start/Stop RPC,* and *Quit*.
 
 ---
 
-## 1. Instalasi & Cara Menjalankan
+## 1. Installation and Launch
 
-Pastikan **Python 3.10+** sudah terpasang, lalu jalankan di folder proyek ini:
+Make sure Python 3.10 or later is installed. Then run these commands from the project folder:
 
 ```bash
 pip install -r requirements.txt
@@ -24,27 +25,28 @@ python main.py
 
 ---
 
-## 2. Setup Discord Developer Portal
+## 2. Discord Developer Portal Setup
 
-1. Buka [Discord Developer Portal](https://discord.com/developers/applications) → **New Application**.
-2. Beri nama aplikasi (misalnya `Elite Dangerous`) — nama ini akan muncul di baris *"Playing ..."* di Discord.
-3. Salin **Application ID / Client ID** dari halaman *General Information*.
-4. Buka aplikasi ini → tab **Settings** → tempel **Client ID** → klik **Save & Connect**.
+1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and select **New Application**.
+2. Enter an application name, such as `Elite Dangerous`. Discord displays this name in the *Playing ...* status.
+3. Copy the **Application ID / Client ID** from the **General Information** page.
+4. Open this application, go to **Settings**, paste the **Client ID**, then select **Save & Connect**.
 
-### Upload Gambar (Opsional)
-Di **Discord Developer Portal → Rich Presence → Art Assets**, upload ikon yang Anda mau. Setelah itu, isi nama *asset key*-nya di tab **Editor** pada slot **Big picture (hover)** atau **Small picture (hover)**.
+### Uploading Images (Optional)
 
-Saran nama *asset key* yang rapi (bebas Anda sesuaikan):
+In the **Discord Developer Portal**, open **Rich Presence → Art Assets** and upload your images. Then enter each image's asset key in the GUI's **Editor** tab, under **Big picture (hover)** or **Small picture (hover)**.
 
-| Aktivitas / Status | Slot | Saran Asset Key |
+Suggested asset keys:
+
+| Activity / Status | Slot | Suggested Asset Key |
 | :--- | :--- | :--- |
 | Every activity (fallback) | Big | `big_default` |
 | Main Menu / Not in game | Big | `big_menu` |
-| Docked di stasiun | Big | `big_docked` |
-| Docked di Fleet Carrier | Big | `big_carrier` |
+| Docked at a station | Big | `big_docked` |
+| Docked at a Fleet Carrier | Big | `big_carrier` |
 | In combat | Big | `big_combat` |
 | Being interdicted | Big | `big_interdicted` |
-| Jumping (Hyperspace) | Big | `big_jump` |
+| Hyperspace jump | Big | `big_jump` |
 | Mining | Big | `big_mining` |
 | Exploring | Big | `big_explore` |
 | On foot (Odyssey) | Big | `big_onfoot` |
@@ -53,22 +55,26 @@ Saran nama *asset key* yang rapi (bebas Anda sesuaikan):
 | Landed | Big | `big_landed` |
 | Supercruise | Big | `big_supercruise` |
 | Normal space | Big | `big_flight` |
-| Mode Open / Solo / Private | Small | `small_open`, `small_solo`, `small_private` |
+| Open / Solo / Private Group mode | Small | `small_open`, `small_solo`, `small_private` |
 
-*(Jika sebuah aktivitas dikosongkan gambarnya, aplikasi otomatis fallback ke `every`. Jika keduanya kosong, parameter gambar tidak dikirim ke Discord sehingga tidak ada error.)*
+If an activity has no image assigned, the application automatically falls back to the `every` asset. If both image fields are empty, the application omits the image parameters when communicating with Discord, preventing errors.
 
 ---
 
-## 3. Cara Build ke File `.exe` (Windows)
+## 3. Building the Windows Executable
 
-### Cara Cepat (1 Klik)
-Jalankan file:
+### Quick Build (One Click)
+
+Run:
+
 ```cmd
 build_exe.bat
 ```
-File executable akan muncul di `dist\ED_Discord_RPC.exe` (lengkap dengan `config.json` di sebelahnya).
 
-### Cara Manual
+The executable will be created at `dist\\ED_Discord_RPC.exe`, with `config.json` alongside it.
+
+### Manual Build
+
 ```cmd
 pip install -r requirements.txt
 pyinstaller --noconfirm --onefile --windowed ^
@@ -79,4 +85,4 @@ pyinstaller --noconfirm --onefile --windowed ^
   main.py
 ```
 
-Jika Anda ingin menambahkan ikon `.ico` custom pada file `.exe`, tambahkan flag `--icon=app_icon.ico` pada perintah PyInstaller di atas.
+To add a custom `.ico` icon to the executable, add the `--icon=app_icon.ico` option to the PyInstaller command above.
