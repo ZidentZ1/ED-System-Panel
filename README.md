@@ -1,6 +1,6 @@
 # Elite Dangerous Discord Rich Presence (GUI)
 
-A Python desktop application featuring a `customtkinter` GUI, a Windows system tray, real-time Elite Dangerous Journal and `Status.json` monitoring, Fleet Carrier support, and an ED Companion-style template editor.
+A Python desktop application featuring a `customtkinter` GUI, a Windows system tray, real-time Elite Dangerous Journal and `Status.json` monitoring, also with Fleet Carrier support.
 
 ## Key Features
 
