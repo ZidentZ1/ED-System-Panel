@@ -25,9 +25,9 @@
 
 Grab the latest build from the **Releases** page on this repository:
 
-* **Portable ZIP:** `ED_System_Panel_Setup` alternative (`EDSP.zip`) — Extract the `.exe`, `assets/`, and `sounds/` folder anywhere and launch directly. `config.json` is intentionally excluded so updates won't overwrite your settings.
+- **Portable ZIP (`EDSP.zip`):** Alternative to `ED_System_Panel_Setup.exe` — extract the `.exe`, `assets/`, `sounds/`, and default `config.json` anywhere and launch directly. A default `config.json` is included so first-time users don't have to set up Art Assets manually; if you're updating, skip overwriting your existing `config.json` to keep your personal settings.
 
-> All user configuration lives in `config.json` inside the app's executable directory.
+All user configuration lives in `config.json` inside the app's executable directory.
 
 ---
 
