@@ -2,16 +2,16 @@
 
 <p align="center">
   <strong>Discord Rich Presence</strong><br>
-  <img width="250" alt="Discord Rich Presence showing Supercruise in LP 532-63" src="screenshots/example6.png" />
-  <img width="250" alt="Discord Rich Presence showing Jumping to Weywoth with fuel hover tooltip" src="screenshots/example7.png" />
-  <img width="250" alt="Discord Rich Presence showing Landed in Weywoth" src="screenshots/example8.png" />
+<img width="309" height="206" alt="example6" src="https://github.com/user-attachments/assets/065800a3-ab79-4c68-a3c7-9fe068b1b448" />
+<img width="282" height="188" alt="example7" src="https://github.com/user-attachments/assets/57edbffa-b054-40b0-976d-b10150cb5074" />
+<img width="302" height="201" alt="example8" src="https://github.com/user-attachments/assets/a45107a9-6781-4281-8d04-e29b19252fcf" />
 </p>
 
 <p align="center">
   <strong>Fleet Carrier Jump Webhooks</strong><br>
-  <img width="320" alt="Fleet Carrier webhook showing Frame Shift Drive charging before jump" src="screenshots/fcprep.png" />
-  &nbsp;&nbsp;
-  <img width="320" alt="Fleet Carrier webhook showing arrival confirmed after jump" src="screenshots/fcjumped.png" />
+  
+<img width="376" height="564" alt="fcprep" src="https://github.com/user-attachments/assets/418484d1-cc1f-4357-8625-4e417155707f" />
+<img width="371" height="495" alt="fcjumped" src="https://github.com/user-attachments/assets/9d2af332-c7da-4909-a78c-c93a2a9be375" />
 </p>
 
 <p align="center">
