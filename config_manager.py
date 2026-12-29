@@ -24,7 +24,9 @@ ACTIVITIES: list[tuple[str, str]] = [
     ("docked", "Docked"),
     ("landed", "Landed"),
     ("mining", "Mining"),
+    ("surface_mining", "Surface mining"),
     ("exploring", "Exploring"),
+    ("exobiology", "Exobiology"),
     ("supercruise", "Supercruise"),
     ("normal_space", "Normal space"),
     ("not_in_game", "Not in the game"),
@@ -236,8 +238,25 @@ PRIVACY_PRESETS: dict[str, dict[str, Any]] = {
 def detect_journal_dir() -> str:
     """Detect default Elite Dangerous Journal directory on Windows/Linux."""
     home = Path.home()
-    candidates = [
+    candidates: list[Path] = []
+    # Check Windows User Shell Folders for relocated Saved Games (e.g. D:\ or OneDrive)
+    if sys.platform == "win32":
+        try:
+            import winreg
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders",
+            ) as key:
+                raw_val, _ = winreg.QueryValueEx(
+                    key, "{4C5C32FF-BB9D-43B0-B5B4-2D72E54EAAA4}"
+                )
+                expanded = Path(os.path.expandvars(str(raw_val)))
+                candidates.append(expanded / "Frontier Developments" / "Elite Dangerous")
+        except Exception:
+            pass
+    candidates.extend([
         home / "Saved Games" / "Frontier Developments" / "Elite Dangerous",
+        home / "OneDrive" / "Saved Games" / "Frontier Developments" / "Elite Dangerous",
         home
         / ".local"
         / "share"
@@ -252,11 +271,11 @@ def detect_journal_dir() -> str:
         / "Saved Games"
         / "Frontier Developments"
         / "Elite Dangerous",
-    ]
+    ])
     for path in candidates:
         if path.exists():
             return str(path)
-    return str(candidates[0])
+    return str(home / "Saved Games" / "Frontier Developments" / "Elite Dangerous")
 
 
 def build_default_config() -> dict[str, Any]:
@@ -294,7 +313,9 @@ def build_default_config() -> dict[str, Any]:
         "docked": "big_docked",
         "landed": "big_landed",
         "mining": "big_mining",
+        "surface_mining": "big_surface_mining",
         "exploring": "big_explore",
+        "exobiology": "big_exobio",
         "supercruise": "big_supercruise",
         "normal_space": "big_flight",
         "not_in_game": "big_menu",
@@ -410,7 +431,8 @@ class ConfigManager:
             if not isinstance(raw, dict):
                 return defaults
             merged = _deep_merge(defaults, raw)
-            if not str(merged.get("journal_dir", "")).strip():
+            saved_jdir = str(merged.get("journal_dir", "")).strip()
+            if not saved_jdir or not Path(saved_jdir).exists():
                 merged["journal_dir"] = detect_journal_dir()
             return merged
         except Exception:

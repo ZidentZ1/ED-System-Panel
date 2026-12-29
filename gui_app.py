@@ -962,7 +962,7 @@ class EDDiscordRPCWindow(QMainWindow):
         brand.addWidget(logo)
         bt = QLabel("ED System Panel")
         bt.setObjectName("brandTitle")
-        bv = QLabel("v1.0.1")
+        bv = QLabel("v1.0.2")
         bv.setObjectName("brandSub")
         brand.addWidget(bt)
         brand.addWidget(bv)

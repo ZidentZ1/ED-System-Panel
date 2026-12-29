@@ -3,7 +3,7 @@
 
 #define MyAppName "ED System Panel"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.1"
+  #define MyAppVersion "1.0.2"
 #endif
 #define MyAppExeName "ED_System_Panel.exe"
 
@@ -14,9 +14,13 @@ AppVersion={#MyAppVersion}
 AppPublisher=ED System Panel
 DefaultDirName={localappdata}\Programs\{#MyAppName}
 DefaultGroupName={#MyAppName}
+; Always let the user pick any drive/partition (e.g. C:\, D:\, E:\)
+DisableDirPage=no
+UsePreviousAppDir=yes
 DisableProgramGroupPage=yes
-; Non-admin install so config.json stays writable right next to the .exe
+; Non-admin by default (writable config.json); dialog allows admin override if choosing Program Files
 PrivilegesRequired=lowest
+PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=installer_out
 OutputBaseFilename=ED_System_Panel_Setup_v{#MyAppVersion}
 SetupIconFile=assets\app_icon.ico

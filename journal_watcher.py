@@ -155,12 +155,19 @@ class GameState:
     route_destination: str = ""
     jumps_left: int = 0
 
-    # Fleet Carrier
+    # Personal Fleet Carrier
     carrier_name: str = ""
     carrier_callsign: str = ""
     carrier_fuel: int = 0
     carrier_destination: str = ""
     docked_on_own_carrier: bool = False
+
+    # Squadron Carrier (kept separate so it never overwrites personal carrier)
+    sq_carrier_name: str = ""
+    sq_carrier_callsign: str = ""
+    sq_carrier_fuel: int = 0
+    sq_carrier_destination: str = ""
+    docked_on_sq_carrier: bool = False
 
     # Wings / Teams & Multicrew / Telepresence
     in_wing: bool = False
@@ -183,7 +190,9 @@ class GameState:
     combat_until: float = 0.0
     interdicted_until: float = 0.0
     mining_until: float = 0.0
+    surface_mining_until: float = 0.0
     exploring_until: float = 0.0
+    exobiology_until: float = 0.0
     jumping_until: float = 0.0
 
     last_journal_file: str = ""
@@ -211,6 +220,10 @@ class GameState:
             return "combat"
         if self.fsd_jump or now < self.jumping_until:
             return "jumping"
+        if now < self.exobiology_until:
+            return "exobiology"
+        if now < self.surface_mining_until:
+            return "surface_mining"
         if self.on_foot:
             return "on_foot"
         if self.in_srv:
@@ -304,6 +317,15 @@ def make_sample_state(activity_key: str) -> GameState:
         st.mining_until = now + 60
         st.body = "Borann A 2 Ring B"
         st.cargo_tons = 48
+    elif activity_key == "surface_mining":
+        st.surface_mining_until = now + 60
+        st.in_srv = True
+        st.body = "Hyades Sector DB-X d1-112 2"
+        st.cargo_tons = 4
+    elif activity_key == "exobiology":
+        st.exobiology_until = now + 90
+        st.on_foot = True
+        st.body = "Dryau Ausms KG-Y e3390 3 a"
     elif activity_key == "exploring":
         st.exploring_until = now + 60
         st.system = "Dryau Ausms KG-Y e3390"
@@ -332,6 +354,9 @@ class JournalWatcher:
         self._emit_enabled: bool = False
         self._last_proc_check: float = 0.0
         self._proc_running_cache: bool = False
+        self._carrier_backfilled: bool = False
+        self._personal_carrier_id: int | None = None
+        self._sq_carrier_id: int | None = None
         self._visited_systems: set[str] = set()
         self._low_fuel_alerted: bool = False
         self._cargo_full_alerted: bool = False
@@ -350,6 +375,7 @@ class JournalWatcher:
             self._file_pos = 0
             self._status_mtime = 0.0
             self._navroute_mtime = 0.0
+            self._carrier_backfilled = False
 
     def is_dir_valid(self) -> bool:
         return self.journal_dir.exists() and self.journal_dir.is_dir()
@@ -415,7 +441,64 @@ class JournalWatcher:
         except Exception:
             return None
 
+    def _backfill_carrier_stats(self) -> None:
+        """Scan recent Journal logs once on startup to populate personal & squadron carrier ownership."""
+        if self._carrier_backfilled:
+            return
+        self._carrier_backfilled = True
+        try:
+            logs = sorted(
+                self.journal_dir.glob("Journal.*.log"),
+                key=lambda p: p.stat().st_mtime,
+                reverse=True,
+            )[:15]
+        except Exception:
+            return
+
+        found_personal = False
+        found_sq = False
+        for log_path in logs:
+            if found_personal and found_sq:
+                break
+            try:
+                lines = log_path.read_text(encoding="utf-8", errors="ignore").splitlines()
+            except Exception:
+                continue
+            for line in reversed(lines):
+                if '"CarrierStats"' not in line:
+                    continue
+                try:
+                    ev = json.loads(line)
+                except Exception:
+                    continue
+                if ev.get("event") != "CarrierStats":
+                    continue
+                ctype = str(ev.get("CarrierType", "FleetCarrier"))
+                cid = ev.get("CarrierID")
+                if ctype == "SquadronCarrier":
+                    if not found_sq:
+                        self.state.sq_carrier_callsign = str(ev.get("Callsign", "") or self.state.sq_carrier_callsign)
+                        self.state.sq_carrier_name = str(ev.get("Name", "") or self.state.sq_carrier_name)
+                        if ev.get("FuelLevel") is not None:
+                            self.state.sq_carrier_fuel = int(ev["FuelLevel"])
+                        if isinstance(cid, int):
+                            self._sq_carrier_id = cid
+                        found_sq = True
+                else:
+                    if not found_personal:
+                        self.state.carrier_callsign = str(ev.get("Callsign", "") or self.state.carrier_callsign)
+                        self.state.carrier_name = str(ev.get("Name", "") or self.state.carrier_name)
+                        if ev.get("FuelLevel") is not None:
+                            self.state.carrier_fuel = int(ev["FuelLevel"])
+                        if isinstance(cid, int):
+                            self._personal_carrier_id = cid
+                        found_personal = True
+                if found_personal and found_sq:
+                    break
+        self._update_own_carrier_flag()
+
     def _poll_journal_files(self) -> None:
+        self._backfill_carrier_stats()
         latest = self._find_latest_journal()
         if not latest:
             return
@@ -586,6 +669,11 @@ class JournalWatcher:
             self.state.combat_until = now + 60
         elif etype in ("ProspectedAsteroid", "MiningRefined"):
             self.state.mining_until = now + 60
+        elif etype == "MaterialCollected":
+            if str(ev.get("Category", "")).lower() == "raw":
+                self.state.surface_mining_until = now + 60
+        elif etype == "ScanOrganic":
+            self.state.exobiology_until = now + 90
         elif etype in ("Scan", "FSSDiscoveryScan", "SAAScanComplete"):
             if etype in ("Scan", "SAAScanComplete"):
                 self.state.session_bodies += 1
@@ -595,36 +683,66 @@ class JournalWatcher:
         elif etype == "MissionCompleted":
             self.state.session_earned += int(ev.get("Reward", 0))
         elif etype == "CarrierStats":
-            self.state.carrier_callsign = ev.get("Callsign", self.state.carrier_callsign)
-            self.state.carrier_name = ev.get("Name", self.state.carrier_name)
-            if ev.get("FuelLevel") is not None:
-                self.state.carrier_fuel = int(ev["FuelLevel"])
+            ctype = str(ev.get("CarrierType", "FleetCarrier"))
+            cid = ev.get("CarrierID")
+            if ctype == "SquadronCarrier":
+                self.state.sq_carrier_callsign = str(ev.get("Callsign", self.state.sq_carrier_callsign))
+                self.state.sq_carrier_name = str(ev.get("Name", self.state.sq_carrier_name))
+                if ev.get("FuelLevel") is not None:
+                    self.state.sq_carrier_fuel = int(ev["FuelLevel"])
+                if isinstance(cid, int):
+                    self._sq_carrier_id = cid
+            else:
+                self.state.carrier_callsign = str(ev.get("Callsign", self.state.carrier_callsign))
+                self.state.carrier_name = str(ev.get("Name", self.state.carrier_name))
+                if ev.get("FuelLevel") is not None:
+                    self.state.carrier_fuel = int(ev["FuelLevel"])
+                if isinstance(cid, int):
+                    self._personal_carrier_id = cid
             self._update_own_carrier_flag()
         elif etype == "CarrierDepositFuel":
+            ctype = str(ev.get("CarrierType", ""))
+            cid = ev.get("CarrierID")
+            is_sq = ctype == "SquadronCarrier" or (isinstance(cid, int) and cid == self._sq_carrier_id)
             if ev.get("Total") is not None:
-                self.state.carrier_fuel = int(ev["Total"])
+                if is_sq:
+                    self.state.sq_carrier_fuel = int(ev["Total"])
+                else:
+                    self.state.carrier_fuel = int(ev["Total"])
         elif etype == "CarrierJumpRequest":
+            ctype = str(ev.get("CarrierType", ""))
+            cid = ev.get("CarrierID")
+            is_sq = ctype == "SquadronCarrier" or (isinstance(cid, int) and cid == self._sq_carrier_id)
             dest = str(ev.get("SystemName", "")).strip()
-            self.state.carrier_destination = dest
-            self._emit(
-                "carrier_jump_request",
-                name=self.state.carrier_name,
-                callsign=self.state.carrier_callsign,
-                depart_system=self.state.system,
-                dest_system=dest,
-                departure_iso=str(ev.get("DepartureTime", "")),
-                owner=self.state.commander,
-            )
-            self._emit("sound", key="carrier_jump")
+            if is_sq:
+                self.state.sq_carrier_destination = dest
+            else:
+                self.state.carrier_destination = dest
+                self._emit(
+                    "carrier_jump_request",
+                    name=self.state.carrier_name,
+                    callsign=self.state.carrier_callsign,
+                    depart_system=self.state.system,
+                    dest_system=dest,
+                    departure_iso=str(ev.get("DepartureTime", "")),
+                    owner=self.state.commander,
+                )
+                self._emit("sound", key="carrier_jump")
         elif etype == "CarrierJumpCancelled":
-            self.state.carrier_destination = ""
-            self._emit(
-                "carrier_jump_cancelled",
-                name=self.state.carrier_name,
-                callsign=self.state.carrier_callsign,
-                system=self.state.system,
-                owner=self.state.commander,
-            )
+            ctype = str(ev.get("CarrierType", ""))
+            cid = ev.get("CarrierID")
+            is_sq = ctype == "SquadronCarrier" or (isinstance(cid, int) and cid == self._sq_carrier_id)
+            if is_sq:
+                self.state.sq_carrier_destination = ""
+            else:
+                self.state.carrier_destination = ""
+                self._emit(
+                    "carrier_jump_cancelled",
+                    name=self.state.carrier_name,
+                    callsign=self.state.carrier_callsign,
+                    system=self.state.system,
+                    owner=self.state.commander,
+                )
         elif etype == "CarrierJump":
             new_sys = str(ev.get("StarSystem", self.state.system)).strip()
             self.state.system = new_sys
@@ -692,14 +810,13 @@ class JournalWatcher:
                 self.state.crew_role = role
 
     def _update_own_carrier_flag(self) -> None:
-        if (
-            self.state.station_type == "FleetCarrier"
-            and self.state.carrier_callsign
-            and self.state.carrier_callsign in self.state.station
-        ):
-            self.state.docked_on_own_carrier = True
-        else:
-            self.state.docked_on_own_carrier = False
+        is_fc = self.state.station_type == "FleetCarrier"
+        self.state.docked_on_own_carrier = bool(
+            is_fc and self.state.carrier_callsign and self.state.carrier_callsign in self.state.station
+        )
+        self.state.docked_on_sq_carrier = bool(
+            is_fc and self.state.sq_carrier_callsign and self.state.sq_carrier_callsign in self.state.station
+        )
 
     def _poll_status_json(self) -> None:
         status_path = self.journal_dir / "Status.json"
