@@ -25,7 +25,7 @@
 
 Grab the latest build from the **Releases** page on this repository:
 
-* **Portable ZIP:** `ED_System_Panel_Setup` alternative (`ED_System_Panel_v1.0.0.zip`) — Extract the `.exe`, `assets/`, and `sounds/` folder anywhere and launch directly. `config.json` is intentionally excluded so updates won't overwrite your settings.
+* **Portable ZIP:** `ED_System_Panel_Setup` alternative (`EDSP.zip`) — Extract the `.exe`, `assets/`, and `sounds/` folder anywhere and launch directly. `config.json` is intentionally excluded so updates won't overwrite your settings.
 
 > All user configuration lives in `config.json` inside the app's executable directory.
 
