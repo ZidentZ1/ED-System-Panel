@@ -282,12 +282,33 @@ def build_default_config() -> dict[str, Any]:
         },
     }
 
+    default_large_keys: dict[str, str] = {
+        "every": "big_default",
+        "jumping": "big_jump",
+        "interdicted": "big_interdicted",
+        "combat": "big_combat",
+        "on_foot": "big_onfoot",
+        "srv": "big_srv",
+        "fighter": "big_slf",
+        "docked_carrier": "big_carrier",
+        "docked": "big_docked",
+        "landed": "big_landed",
+        "mining": "big_mining",
+        "exploring": "big_explore",
+        "supercruise": "big_supercruise",
+        "normal_space": "big_flight",
+        "not_in_game": "big_menu",
+    }
     images: dict[str, dict[str, str]] = {
-        key: {"large_image": "", "small_image": ""} for key, _ in ACTIVITIES
+        key: {
+            "large_image": default_large_keys.get(key, ""),
+            "small_image": "small_ed" if key == "every" else "",
+        }
+        for key, _ in ACTIVITIES
     }
 
     return {
-        "client_id": "",
+        "client_id": "1586645491549077637",
         "journal_dir": detect_journal_dir(),
         "update_interval": 15,
         "show_elapsed": True,
@@ -311,12 +332,12 @@ def build_default_config() -> dict[str, Any]:
         ],
         "images": images,
         "special_images": {
-            "wing_small_image": "",
-            "crew_small_image": "",
+            "wing_small_image": "small_wing",
+            "crew_small_image": "small_crew",
         },
         "toast_notifications": True,
         "sounds": {
-            "enabled": False,
+            "enabled": True,
             "volume": 80,
             "volumes": {},
             "triggers": dict(DEFAULT_TRIGGERS),
@@ -341,7 +362,7 @@ def build_default_config() -> dict[str, Any]:
             },
         },
         "carrier_webhook": {
-            "enabled": False,
+            "enabled": True,
             "url": "",
             "owner_override": "",
             "banner_image": "",
@@ -388,7 +409,10 @@ class ConfigManager:
                 raw = json.load(f)
             if not isinstance(raw, dict):
                 return defaults
-            return _deep_merge(defaults, raw)
+            merged = _deep_merge(defaults, raw)
+            if not str(merged.get("journal_dir", "")).strip():
+                merged["journal_dir"] = detect_journal_dir()
+            return merged
         except Exception:
             return defaults
 

@@ -217,8 +217,6 @@ class GameState:
             return "srv"
         if self.in_fighter:
             return "fighter"
-        if self.in_multicrew or self.crew_is_guest:
-            return "multicrew"
         if self.docked:
             if self.station_type == "FleetCarrier":
                 return "docked_carrier"

@@ -962,7 +962,7 @@ class EDDiscordRPCWindow(QMainWindow):
         brand.addWidget(logo)
         bt = QLabel("ED System Panel")
         bt.setObjectName("brandTitle")
-        bv = QLabel("v1.0.0")
+        bv = QLabel("v1.0.1")
         bv.setObjectName("brandSub")
         brand.addWidget(bt)
         brand.addWidget(bv)
@@ -1052,14 +1052,14 @@ class EDDiscordRPCWindow(QMainWindow):
         self.sb_mute_cb = QCheckBox("Mute Sounds")
         self.sb_mute_cb.setObjectName("quickToggle")
         self.sb_mute_cb.setAccessibleName("Mute Sounds")
-        self.sb_mute_cb.setChecked(not bool(self.config_mgr.data.get("sounds", {}).get("enabled", False)))
+        self.sb_mute_cb.setChecked(not bool(self.config_mgr.data.get("sounds", {}).get("enabled", True)))
         self.sb_mute_cb.toggled.connect(self._on_quick_mute_sounds)
         sub_row.addWidget(self.sb_mute_cb)
 
         self.sb_pause_wh_cb = QCheckBox("Pause Webhook")
         self.sb_pause_wh_cb.setObjectName("quickToggle")
         self.sb_pause_wh_cb.setAccessibleName("Pause Carrier Webhook")
-        self.sb_pause_wh_cb.setChecked(not bool(self.config_mgr.data.get("carrier_webhook", {}).get("enabled", False)))
+        self.sb_pause_wh_cb.setChecked(not bool(self.config_mgr.data.get("carrier_webhook", {}).get("enabled", True)))
         self.sb_pause_wh_cb.toggled.connect(self._on_quick_pause_webhook)
         sub_row.addWidget(self.sb_pause_wh_cb)
 
@@ -1544,13 +1544,17 @@ class EDDiscordRPCWindow(QMainWindow):
             hl.setObjectName("cardTitle")
             grid.addWidget(hl, 0, col)
 
-        for row_idx, (akey, alabel) in enumerate(ACTIVITIES, start=1):
+        row_idx = 0
+        for akey, alabel in ACTIVITIES:
+            if akey == "multicrew":
+                continue
+            row_idx += 1
             al = QLabel(alabel)
             al.setStyleSheet("color: #EAEAEF; font-weight: 600;" if akey == "every" else "color: #D2D2DC; font-weight: 500;")
             big_e = QLineEdit(self.config_mgr.get_image_key(akey, "large_image"))
             big_e.setPlaceholderText("e.g. big_default" if akey == "every" else "Use default setting")
             sm_e = QLineEdit(self.config_mgr.get_image_key(akey, "small_image"))
-            sm_e.setPlaceholderText("e.g. small_open" if akey == "every" else "Use default setting")
+            sm_e.setPlaceholderText("e.g. small_ed" if akey == "every" else "Use default setting")
             grid.addWidget(al, row_idx, 0)
             grid.addWidget(big_e, row_idx, 1)
             grid.addWidget(sm_e, row_idx, 2)
@@ -2513,11 +2517,11 @@ class EDDiscordRPCWindow(QMainWindow):
         a_tog.triggered.connect(self._toggle_rpc)
         self._tray_mute_act = QAction("Mute Sounds", self)
         self._tray_mute_act.setCheckable(True)
-        self._tray_mute_act.setChecked(not bool(self.config_mgr.data.get("sounds", {}).get("enabled", False)))
+        self._tray_mute_act.setChecked(not bool(self.config_mgr.data.get("sounds", {}).get("enabled", True)))
         self._tray_mute_act.triggered.connect(self._on_tray_mute_sounds)
         self._tray_pause_wh_act = QAction("Pause Carrier Webhook", self)
         self._tray_pause_wh_act.setCheckable(True)
-        self._tray_pause_wh_act.setChecked(not bool(self.config_mgr.data.get("carrier_webhook", {}).get("enabled", False)))
+        self._tray_pause_wh_act.setChecked(not bool(self.config_mgr.data.get("carrier_webhook", {}).get("enabled", True)))
         self._tray_pause_wh_act.triggered.connect(self._on_tray_pause_webhook)
         a_quit = QAction("Quit", self)
         a_quit.triggered.connect(self._quit_app)

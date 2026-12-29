@@ -51,6 +51,13 @@ jobs:
           }
           "version=$v" >> $env:GITHUB_OUTPUT
 
+      - name: Generate default config.json for installer
+        shell: pwsh
+        run: |
+          if (!(Test-Path "config.json")) {
+            python -c "import json, config_manager; d = config_manager.build_default_config(); d['journal_dir'] = ''; open('config.json','w',encoding='utf-8').write(json.dumps(d, indent=2))"
+          }
+
       - name: Compile Windows installer
         shell: pwsh
         run: |

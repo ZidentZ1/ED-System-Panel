@@ -24,8 +24,8 @@ if exist installer_out rmdir /s /q installer_out
 "%ISCC%" installer.iss
 
 echo.
-if exist "installer_out\ED_System_Panel_Setup_v1.0.0.exe" (
-  echo [OK] Installer ready: installer_out\ED_System_Panel_Setup_v1.0.0.exe
+if exist "installer_out\ED_System_Panel_Setup_v1.0.1.exe" (
+  echo [OK] Installer ready: installer_out\ED_System_Panel_Setup_v1.0.1.exe
 ) else (
   echo [ERROR] Installer build failed. Check the messages above.
 )

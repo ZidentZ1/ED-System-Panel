@@ -1,97 +1,27 @@
-# ED System Panel
+# ED System Panel (v1.0.1)
 
-<p align="center">
-  <strong>Discord Rich Presence</strong><br>
-<img width="309" height="206" alt="example6" src="https://github.com/user-attachments/assets/065800a3-ab79-4c68-a3c7-9fe068b1b448" />
-<img width="282" height="188" alt="example7" src="https://github.com/user-attachments/assets/57edbffa-b054-40b0-976d-b10150cb5074" />
-<img width="302" height="201" alt="example8" src="https://github.com/user-attachments/assets/a45107a9-6781-4281-8d04-e29b19252fcf" />
-</p>
+A lightweight Windows companion app for **Elite Dangerous** built with Python and PySide6. It combines live **Discord Rich Presence**, customizable **in-game sound alerts**, and **Fleet Carrier Discord Webhook** jump notices in one clean dark UI.
 
-<p align="center">
-  <strong>Fleet Carrier Jump Webhooks</strong><br>
-  
-<img width="376" height="564" alt="fcprep" src="https://github.com/user-attachments/assets/418484d1-cc1f-4357-8625-4e417155707f" />
-<img width="371" height="495" alt="fcjumped" src="https://github.com/user-attachments/assets/9d2af332-c7da-4909-a78c-c93a2a9be375" />
-</p>
+## What's New in v1.0.1
+- **Pre-filled `config.json` included with the installer** — fresh installs now come ready out of the box (no more retyping Art Asset keys manually). Existing user configs are preserved on upgrade.
+- **Built-in Discord Application Client ID** (`1586645491549077637`) pre-configured so first-time users can click **Start RPC** right away.
+- **Cleaned up default Art Assets** — `small_ed` is now kept only on **Every activity** alongside `big_default`; **Multicrew / Telepresence** image keys are cleared by default; **Wing** (`small_wing`) and **Crew** (`small_crew`) status overrides remain intact.
+- **Quick Controls default to active** — **Mute Sounds** and **Pause Webhook** now start **OFF** by default.
+- Fixed auto-detect fallback when `journal_dir` is empty in a shipped `config.json`.
 
-<p align="center">
-  A standalone Windows companion app for <strong>Elite Dangerous</strong> built with Python and <strong>PySide6</strong>.<br>
-  Real-time Discord Rich Presence, tiered sound and Windows Toast alerts, Fleet Carrier jump webhooks, and built-in health checks.
-</p>
+## Quick Setup (Recommended — Installer)
+1. Download **`ED_System_Panel_Setup_v1.0.1.exe`** from [Releases](../../releases/latest).
+2. Run the installer *(if Windows SmartScreen appears, click **More info → Run anyway**)*.
+3. Launch **ED System Panel**.
+4. Open **Settings → Health Check** and click **Re-check** to confirm your `Journal` and `Status.json` folder were auto-detected.
+5. Click **Start RPC** — you're live.
 
----
+*(Optional)* Open **Alerts & Events → Carrier Webhook** to paste your Discord webhook URL if you want Fleet Carrier jump notifications.
 
-## Download & Install
+## Build From Source / Create `Setup.exe`
+1. Install **Python 3.10+** (check **Add Python to PATH**) and free **[Inno Setup 6](https://jrsoftware.org/isdl.php)**.
+2. Extract the source zip and run:
+   - **`build_exe.bat`** to compile `dist\ED_System_Panel.exe`
+   - **`build_installer.bat`** to compile `installer_out\ED_System_Panel_Setup_v1.0.1.exe`
 
-Grab the latest build from the **Releases** page on this repository:
-
-* **Portable ZIP:** `ED_System_Panel_Setup` alternative (`EDSP.zip`) — Extract the `.exe`, `assets/`, and `sounds/` folder anywhere and launch directly. `config.json` is intentionally excluded so updates won't overwrite your settings.
-
-> All user configuration lives in `config.json` inside the app's executable directory.
-
----
-
-## Interface Quick Tour
-
-The top-navigation bar switches between three main tabs and includes quick toggles for **sound** and **webhooks**, plus a dedicated **Quit** button (no tray menu required). The app can also minimize to the system tray while you fly.
-
-| Tab | What it does |
-| :--- | :--- |
-| **Discord RPC** | Manage Rich Presence lines, art assets, and live game-state detection (including **Wings** and **Multicrew/Telepresence** parsed from your journals). |
-| **Alerts & Events** | Set up sound alerts across **Critical**, **Warning**, and **Notification** tiers with per-event volume sliders and **Windows Toast notifications** when audio is muted. |
-| **Settings** | Connect your Discord **Client ID**, run **health checks** on game logs and config files, and export or import settings. |
-
----
-
-## Key Features
-
-* **Live Discord Rich Presence:** Automatically tracks your state across solo flight, **Wings**, and **Multicrew/Telepresence**.
-* **Fleet Carrier Webhooks:** Sends jump preparation and arrival notifications to a Discord webhook, backed by an **offline-resilient retry queue** if your connection drops.
-* **Tiered Alerts & Windows Toasts:** Separate **Critical**, **Warning**, and **Notification** categories with individual volume sliders and desktop popups.
-* **System Health Checks:** Check game log and configuration integrity right inside **Settings**.
-* **Safe Config Backups:** Import/export settings easily, with **automatic background backups** to guard against data loss.
-
----
-
-## Discord Setup
-
-Because ED System Panel runs standalone, connect it with your own Discord application ID. This lets you control the name shown after *Playing ...* and upload custom art.
-
-1. Open the [Discord Developer Portal](https://discord.com/developers/applications) and click **New Application**.
-2. Name it (for example, `Elite Dangerous`) — Discord displays this under your *Playing* status.
-3. Under **General Information**, copy your **Application ID / Client ID**.
-4. Open **ED System Panel → Settings**, paste your **Client ID**, and connect.
-
-### Custom Art Assets (Optional)
-
-In the Discord Developer Portal, open **Rich Presence → Art Assets**, upload your icons, and match the exact asset keys in the **Discord RPC** tab. Leaving image keys empty runs text-only status without errors.
-
----
-
-<details>
-<summary><strong>Running from Source & Building Releases (Optional)</strong></summary>
-
-Requires **Python 3.10 or later**.
-
-### Run from Source
-
-```bash
-pip install -r requirements.txt
-python main.py
-```
-
-### Build the Portable Executable (PyInstaller)
-
-```cmd
-build_exe.bat
-```
-
-### Build the Windows Installer (Inno Setup)
-
-Uses the included `installer.iss` script:
-
-```cmd
-build_installer.bat
-```
-
-</details>
+*(Or push a `v*` tag to GitHub and `.github/workflows/release.yml` builds and attaches both `.exe` files automatically.)*
