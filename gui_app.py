@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 import time
+import webbrowser
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -88,6 +89,7 @@ from sound_manager import (
     SoundManager,
     describe_sound,
 )
+from update_checker import APP_VERSION, RELEASES_PAGE_URL, check_for_update
 from webhook_client import (
     build_arrived_embed,
     build_cancelled_embed,
@@ -211,6 +213,11 @@ QFrame#topStatusPill {
     background-color: #1A1A1E;
     border: 1px solid #25252B;
     border-radius: 16px;
+}
+QFrame#updateBanner {
+    background-color: #2B2419;
+    border: 1px solid #59472C;
+    border-radius: 10px;
 }
 QFrame#topNavBar {
     background-color: #1A1A1E;
@@ -844,6 +851,7 @@ class LineDropRow(QFrame):
 class EDDiscordRPCWindow(QMainWindow):
     log_signal = Signal(str)
     rpc_status_signal = Signal(str, bool)
+    update_check_signal = Signal(dict, bool)
 
     PAGE_META = [
         ("Live Preview", "Real-time Discord Rich Presence card preview"),
@@ -899,6 +907,8 @@ class EDDiscordRPCWindow(QMainWindow):
 
         self.log_signal.connect(self._append_log_ui)
         self.rpc_status_signal.connect(self._on_rpc_status_ui)
+        self.update_check_signal.connect(self._on_update_check_result)
+        self._latest_release_url = RELEASES_PAGE_URL
 
         # Shell: full-width top-nav layout (no left sidebar)
         root = QWidget()
@@ -945,6 +955,7 @@ class EDDiscordRPCWindow(QMainWindow):
 
         self._refresh_editor_ui()
         self._switch_page(0)
+        QTimer.singleShot(2000, lambda: self._run_update_check(manual=False))
 
     # Full-width top navigation bar (no left sidebar)
     def _build_top_header(self, main_col: QVBoxLayout) -> None:
@@ -962,7 +973,7 @@ class EDDiscordRPCWindow(QMainWindow):
         brand.addWidget(logo)
         bt = QLabel("ED System Panel")
         bt.setObjectName("brandTitle")
-        bv = QLabel("v1.0.2")
+        bv = QLabel(f"v{APP_VERSION}")
         bv.setObjectName("brandSub")
         brand.addWidget(bt)
         brand.addWidget(bv)
@@ -1033,6 +1044,28 @@ class EDDiscordRPCWindow(QMainWindow):
         row1.addWidget(quit_btn)
 
         main_col.addWidget(nav_card)
+
+        # Hidden update notification banner (shown only when a newer GitHub release exists)
+        self.update_banner = QFrame()
+        self.update_banner.setObjectName("updateBanner")
+        ubl = QHBoxLayout(self.update_banner)
+        ubl.setContentsMargins(14, 7, 10, 7)
+        ubl.setSpacing(10)
+        self.update_banner_lbl = QLabel("")
+        self.update_banner_lbl.setStyleSheet("color: #EFC476; font-size: 13px; font-weight: 600;")
+        ubl.addWidget(self.update_banner_lbl, 1)
+        ub_dl = QPushButton("Download")
+        ub_dl.setObjectName("accentBtn")
+        ub_dl.setCursor(Qt.CursorShape.PointingHandCursor)
+        ub_dl.clicked.connect(lambda: webbrowser.open(self._latest_release_url))
+        ubl.addWidget(ub_dl)
+        ub_x = QPushButton("Dismiss")
+        ub_x.setObjectName("sbActionBtn")
+        ub_x.setCursor(Qt.CursorShape.PointingHandCursor)
+        ub_x.clicked.connect(lambda: self.update_banner.setVisible(False))
+        ubl.addWidget(ub_x)
+        self.update_banner.setVisible(False)
+        main_col.addWidget(self.update_banner)
 
         # Row 2: Contextual sub-tabs (left) + Quick Controls (right)
         sub_row_wrap = QFrame()
@@ -2500,6 +2533,27 @@ class EDDiscordRPCWindow(QMainWindow):
         lay.addWidget(hc)
         self._refresh_health_check()
 
+        uc = QFrame()
+        uc.setObjectName("card")
+        ucl = QHBoxLayout(uc)
+        ucl.setContentsMargins(16, 12, 16, 12)
+        ucl.setSpacing(14)
+        u_title = QLabel("Updates")
+        u_title.setObjectName("cardTitle")
+        ucl.addWidget(u_title)
+        self._update_status_lbl = QLabel(f"Current version: v{APP_VERSION}")
+        self._update_status_lbl.setStyleSheet("color: #A0A0AF; font-size: 13px; font-weight: 500;")
+        ucl.addWidget(self._update_status_lbl, 1)
+        self._update_dl_btn = QPushButton("Open Release")
+        self._update_dl_btn.setObjectName("accentBtn")
+        self._update_dl_btn.setVisible(False)
+        self._update_dl_btn.clicked.connect(lambda: webbrowser.open(self._latest_release_url))
+        ucl.addWidget(self._update_dl_btn)
+        uchk_b = QPushButton("Check for updates")
+        uchk_b.clicked.connect(lambda: self._run_update_check(manual=True))
+        ucl.addWidget(uchk_b)
+        lay.addWidget(uc)
+
         lay.addWidget(lg)
 
         lay.addStretch(1)
@@ -3112,6 +3166,58 @@ class EDDiscordRPCWindow(QMainWindow):
             QMessageBox.information(self, "Import complete", "Config imported and applied. Restart the app if you changed Client ID or startup settings.")
         except Exception as exc:
             QMessageBox.warning(self, "Import failed", str(exc))
+
+    def _run_update_check(self, manual: bool = False) -> None:
+        if manual and hasattr(self, "_update_status_lbl"):
+            self._update_status_lbl.setStyleSheet("color: #A0A0AF; font-size: 13px; font-weight: 500;")
+            self._update_status_lbl.setText("Checking GitHub releases…")
+
+        def worker() -> None:
+            res = check_for_update(APP_VERSION)
+            self.update_check_signal.emit(res, manual)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_update_check_result(self, res: dict, manual: bool) -> None:
+        ok = bool(res.get("ok"))
+        avail = bool(res.get("update_available"))
+        latest = str(res.get("latest_version", APP_VERSION))
+        url = str(res.get("url", RELEASES_PAGE_URL))
+        err = str(res.get("error", ""))
+        self._latest_release_url = url
+
+        if ok and avail:
+            self.update_banner_lbl.setText(f"New version available: v{latest}  (current: v{APP_VERSION})")
+            self.update_banner.setVisible(True)
+            if hasattr(self, "_update_status_lbl"):
+                self._update_status_lbl.setStyleSheet("color: #EFC476; font-size: 13px; font-weight: 600;")
+                self._update_status_lbl.setText(f"Update available: v{latest} (current: v{APP_VERSION})")
+            if hasattr(self, "_update_dl_btn"):
+                self._update_dl_btn.setVisible(True)
+            self._append_log_ui(f"Update available: v{latest} -> {url}")
+            if not manual and self.config_mgr.data.get("toast_notifications", True) and hasattr(self, "tray"):
+                try:
+                    self.tray.showMessage(
+                        "ED System Panel update",
+                        f"Version v{latest} is available on GitHub.",
+                        QSystemTrayIcon.MessageIcon.Information,
+                        5000,
+                    )
+                except Exception:
+                    pass
+        elif ok:
+            if hasattr(self, "_update_status_lbl"):
+                self._update_status_lbl.setStyleSheet("color: #6CC98E; font-size: 13px; font-weight: 600;")
+                self._update_status_lbl.setText(f"✓ Up to date (v{APP_VERSION})")
+            if hasattr(self, "_update_dl_btn"):
+                self._update_dl_btn.setVisible(False)
+            if manual:
+                self._append_log_ui(f"Update check: up to date (v{APP_VERSION}).")
+        elif manual:
+            if hasattr(self, "_update_status_lbl"):
+                self._update_status_lbl.setStyleSheet("color: #E06C6C; font-size: 13px; font-weight: 500;")
+                self._update_status_lbl.setText(f"Could not check updates ({err or 'offline'})")
+            self._append_log_ui(f"Update check failed: {err}")
 
     def _refresh_health_check(self, show_feedback: bool = False) -> None:
         jdir = self.watcher.journal_dir
