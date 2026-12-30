@@ -1,4 +1,4 @@
-# ED System Panel (v1.0.2)
+# ED System Panel
 
 A lightweight Windows companion app for **Elite Dangerous** built with Python and PySide6. It combines live **Discord Rich Presence**, customizable **in-game sound alerts**, and **Fleet Carrier Discord Webhook** jump notices in one clean dark UI.
 ## Screenshots
