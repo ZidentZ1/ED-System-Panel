@@ -16,14 +16,6 @@ A lightweight Windows companion app for **Elite Dangerous** built with Python an
 <img width="371" height="495" alt="fcjumped" src="https://github.com/user-attachments/assets/34b9f9a3-8341-4f4e-a03a-f4cc1dfe8876" />
 </p>
 
-## What's New in v1.0.2
-- **Instant carrier ownership:** Scans your last 15 journal logs silently once on launch so your personal Fleet Carrier name, callsign, and fuel show up right away without opening Carrier Management first.
-- **Squadron Carrier isolation:** `CarrierType: SquadronCarrier` events are kept separate and silent so opening or fueling a Squadron Carrier never overwrites your personal Fleet Carrier or spams your webhook.
-- **Surface mining & Exobiology:** Added two dedicated activities with separate Art Asset keys:
-  - **Surface mining** (`big_surface_mining`) — triggers on raw `MaterialCollected` events (60s hold timer, takes priority over Driving an SRV).
-  - **Exobiology** (`big_exobio`) — triggers on `ScanOrganic` events (90s hold timer, takes priority over On foot / SRV).
-- **Improved journal auto-detection:** Automatically detects relocated `Saved Games` folders (registry `User Shell Folders`), `OneDrive\Saved Games`, and recovers automatically if a saved `journal_dir` doesn't exist on your PC.
-- **Flexible installer:** `ED_System_Panel_Setup_v1.0.2.exe` now lets you pick any drive or partition (`C:\`, `D:\`, `E:\`, etc.).
 
 ## Installation & Quick Setup
 - **Windows Installer (recommended):** Download **`ED_System_Panel_Setup_v1.0.2.exe`** from [Releases](../../releases/latest), run it, choose any drive/folder, and launch from the Start Menu or Desktop shortcut. Existing `config.json` files are never overwritten on upgrade.
