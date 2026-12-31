@@ -126,6 +126,8 @@ class GameState:
     station_type: str = ""
     body: str = ""
     star_pos: tuple[float, float, float] | None = None
+    star_class: str = ""
+    system_security: str = ""
 
     ship_type: str = ""
     ship_name: str = ""
@@ -160,6 +162,8 @@ class GameState:
     carrier_callsign: str = ""
     carrier_fuel: int = 0
     carrier_destination: str = ""
+    carrier_docking_access: str = ""
+    carrier_allow_notorious: bool | None = None
     docked_on_own_carrier: bool = False
 
     # Squadron Carrier (kept separate so it never overwrites personal carrier)
@@ -185,6 +189,7 @@ class GameState:
     session_earned: int = 0
     session_kills: int = 0
     session_bodies: int = 0
+    session_organics: int = 0
 
     # Timed activity overrides (epoch seconds)
     combat_until: float = 0.0
@@ -428,6 +433,31 @@ class JournalWatcher:
         self._poll_navroute_json()
         if proc_running and not self.state.in_game:
             self.state.in_game = True
+        elif sys.platform == "win32" and not proc_running and self.state.in_game:
+            # Game was force-closed or crashed (no Shutdown line written to Journal)
+            self.state.in_game = False
+            self.state.in_main_menu = True
+            self.state.in_wing = False
+            self.state.wing_members.clear()
+            self.state.in_multicrew = False
+            self.state.crew_is_guest = False
+            self.state.crew_members.clear()
+            self.state.crew_captain = ""
+            self.state.crew_role = ""
+            self.state.docked = False
+            self.state.landed = False
+            self.state.supercruise = False
+            self.state.on_foot = False
+            self.state.in_srv = False
+            self.state.in_fighter = False
+            self.state.fsd_jump = False
+            self.state.combat_until = 0.0
+            self.state.interdicted_until = 0.0
+            self.state.mining_until = 0.0
+            self.state.surface_mining_until = 0.0
+            self.state.exploring_until = 0.0
+            self.state.exobiology_until = 0.0
+            self._emit("sound", key="game_close")
         return self.state
 
     def _find_latest_journal(self) -> Path | None:
@@ -490,6 +520,10 @@ class JournalWatcher:
                         self.state.carrier_name = str(ev.get("Name", "") or self.state.carrier_name)
                         if ev.get("FuelLevel") is not None:
                             self.state.carrier_fuel = int(ev["FuelLevel"])
+                        if ev.get("DockingAccess"):
+                            self.state.carrier_docking_access = str(ev["DockingAccess"])
+                        if ev.get("AllowNotorious") is not None:
+                            self.state.carrier_allow_notorious = bool(ev["AllowNotorious"])
                         if isinstance(cid, int):
                             self._personal_carrier_id = cid
                         found_personal = True
@@ -598,10 +632,16 @@ class JournalWatcher:
             self.state.docked = bool(ev.get("Docked", False))
             if isinstance(ev.get("StarPos"), list) and len(ev["StarPos"]) == 3:
                 self.state.star_pos = tuple(float(x) for x in ev["StarPos"])  # type: ignore
+            sec = str(ev.get("SystemSecurity_Localised") or ev.get("SystemSecurity") or "").strip()
+            if sec:
+                self.state.system_security = sec
             self._update_own_carrier_flag()
         elif etype == "StartJump":
             if ev.get("JumpType") == "Hyperspace":
                 self.state.jumping_to = ev.get("StarSystem", "")
+                sc = str(ev.get("StarClass", "")).strip()
+                if sc:
+                    self.state.star_class = sc
                 self.state.jumping_until = now + 45
         elif etype == "FSDJump":
             new_sys = ev.get("StarSystem", self.state.system)
@@ -621,6 +661,9 @@ class JournalWatcher:
             self.state.jumping_until = 0.0
             self.state.session_jumps += 1
             self.state.session_distance += jump_dist
+            sec = str(ev.get("SystemSecurity_Localised") or ev.get("SystemSecurity") or "").strip()
+            if sec:
+                self.state.system_security = sec
             self._update_route_progress(new_sys)
         elif etype == "Docked":
             self.state.docked = True
@@ -673,8 +716,12 @@ class JournalWatcher:
             if str(ev.get("Category", "")).lower() == "raw":
                 self.state.surface_mining_until = now + 60
         elif etype == "ScanOrganic":
+            if str(ev.get("ScanType", "")).lower() == "analyse":
+                self.state.session_organics += 1
             self.state.exobiology_until = now + 90
         elif etype in ("Scan", "FSSDiscoveryScan", "SAAScanComplete"):
+            if etype == "Scan" and ev.get("StarType"):
+                self.state.star_class = str(ev.get("StarType", "")).strip()
             if etype in ("Scan", "SAAScanComplete"):
                 self.state.session_bodies += 1
             self.state.exploring_until = now + 45
@@ -697,6 +744,10 @@ class JournalWatcher:
                 self.state.carrier_name = str(ev.get("Name", self.state.carrier_name))
                 if ev.get("FuelLevel") is not None:
                     self.state.carrier_fuel = int(ev["FuelLevel"])
+                if ev.get("DockingAccess"):
+                    self.state.carrier_docking_access = str(ev["DockingAccess"])
+                if ev.get("AllowNotorious") is not None:
+                    self.state.carrier_allow_notorious = bool(ev["AllowNotorious"])
                 if isinstance(cid, int):
                     self._personal_carrier_id = cid
             self._update_own_carrier_flag()
@@ -759,6 +810,8 @@ class JournalWatcher:
                 system=new_sys,
                 body=str(ev.get("Body", "")),
                 fuel_level=self.state.carrier_fuel if self.state.carrier_fuel >= 0 else None,
+                docking_access=self.state.carrier_docking_access,
+                allow_notorious=self.state.carrier_allow_notorious,
                 owner=self.state.commander,
             )
             self._emit("sound", key="carrier_jump")

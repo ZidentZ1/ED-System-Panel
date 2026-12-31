@@ -72,9 +72,12 @@ def get_token_values(state: GameState, privacy: dict[str, Any]) -> dict[str, str
         "station": station,
         "body": body,
         "where": where,
+        "star_class": f"Class {state.star_class}" if (not hide_loc and state.star_class) else "",
+        "system_security": "" if hide_loc else (state.system_security or ""),
         "ship_display": ship_display,
         "ship_type": ship_type,
         "ship_name": ship_name,
+        "ship_id": "" if hide_ship else (state.ship_ident or ""),
         "commander": commander,
         "game_mode": state.game_mode,
         "legal_status": state.legal_status,
@@ -83,11 +86,13 @@ def get_token_values(state: GameState, privacy: dict[str, Any]) -> dict[str, str
         "session_earned": format_credits(state.session_earned),
         "session_kills": f"{state.session_kills} kill{'s' if state.session_kills != 1 else ''}",
         "session_bodies": f"{state.session_bodies} scanned",
+        "session_organics": f"{state.session_organics} bio scanned",
         "session_time": format_duration(time.time() - state.session_start),
         "credits": format_credits(state.credits) if state.credits > 0 else "",
         "fuel": fuel_str,
         "hull": hull_str,
         "cargo": cargo_str,
+        "shields": ("Shields up" if state.shields_up else "Shields down") if state.in_game else "",
         "jumping_to": jumping_to,
         "jumps_left": jumps_left,
         "route_destination": route_dest,
@@ -95,6 +100,13 @@ def get_token_values(state: GameState, privacy: dict[str, Any]) -> dict[str, str
         "carrier_callsign": carrier_callsign,
         "carrier_fuel": carrier_fuel,
         "carrier_destination": carrier_dest,
+        "carrier_docking": {
+            "all": "Open to all",
+            "squadron": "Squadron only",
+            "friends": "Friends only",
+            "squadronfriends": "Squadron & friends",
+            "none": "Closed",
+        }.get((state.carrier_docking_access or "").strip().lower(), ""),
         "wing_status": f"In wing ({state.wing_count()}/4)" if state.in_wing else "Solo",
         "wing_size": f"{state.wing_count()}/4" if state.in_wing else "",
         "crew_status": (
@@ -146,16 +158,26 @@ def build_rpc_payload(
     payload: dict[str, Any] = {}
 
     details = render_slot("top")
+    state_line = render_slot("second")
+
+    if not state.in_game:
+        # Avoid showing "Main Menu" when Elite Dangerous is not running at all
+        if not details or details.strip().lower() == "main menu":
+            details = "Not in game"
+        if not state_line or state_line.strip().lower() in ("waiting for launch", "selecting mode"):
+            state_line = "Waiting for game launch"
+
     if len(details) >= 2:
         payload["details"] = details
     elif details:
         payload["details"] = f"{details} "
 
-    state_line = render_slot("second")
     if len(state_line) >= 2:
         payload["state"] = state_line
 
     large_image = config.resolve_image_key(activity, "large_image")
+    if not state.in_game:
+        large_image = config.get_image_key("every", "large_image") or large_image
     if large_image:
         payload["large_image"] = large_image
         large_text = render_slot("large_text")
@@ -171,6 +193,8 @@ def build_rpc_payload(
         wing_override = config.get_special_image_key("wing_small_image")
         if wing_override:
             small_image = wing_override
+    if not state.in_game:
+        small_image = ""
     if small_image:
         payload["small_image"] = small_image
         small_text = render_slot("small_text")

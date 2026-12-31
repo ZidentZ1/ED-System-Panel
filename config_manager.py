@@ -52,6 +52,8 @@ TOKEN_CATEGORIES: list[tuple[str, list[tuple[str, str]]]] = [
             ("station", "Station"),
             ("body", "Body"),
             ("where", "Where (station, body or system)"),
+            ("star_class", "Star class"),
+            ("system_security", "Security"),
         ],
     ),
     (
@@ -60,6 +62,7 @@ TOKEN_CATEGORIES: list[tuple[str, list[tuple[str, str]]]] = [
             ("ship_display", "Ship (name, or type)"),
             ("ship_type", "Ship type"),
             ("ship_name", "Ship name"),
+            ("ship_id", "Ship ID"),
             ("commander", "Commander"),
             ("game_mode", "Game mode"),
             ("legal_status", "Legal status"),
@@ -73,6 +76,7 @@ TOKEN_CATEGORIES: list[tuple[str, list[tuple[str, str]]]] = [
             ("session_earned", "Earned this session"),
             ("session_kills", "Kills this session"),
             ("session_bodies", "Bodies scanned"),
+            ("session_organics", "Organics scanned"),
             ("session_time", "Time played"),
             ("credits", "Credits"),
         ],
@@ -83,6 +87,7 @@ TOKEN_CATEGORIES: list[tuple[str, list[tuple[str, str]]]] = [
             ("fuel", "Fuel"),
             ("hull", "Hull"),
             ("cargo", "Cargo"),
+            ("shields", "Shields"),
         ],
     ),
     (
@@ -100,6 +105,7 @@ TOKEN_CATEGORIES: list[tuple[str, list[tuple[str, str]]]] = [
             ("carrier_callsign", "Carrier callsign"),
             ("carrier_fuel", "Carrier Tritium"),
             ("carrier_destination", "Carrier destination"),
+            ("carrier_docking", "Carrier docking"),
         ],
     ),
     (
@@ -295,7 +301,7 @@ def build_default_config() -> dict[str, Any]:
         },
         "not_in_game": {
             "top": [[txt("Main Menu")]],
-            "second": [[txt("Waiting for launch")]],
+            "second": [[txt("Selecting mode")]],
             "large_text": [[txt("Elite Dangerous")]],
             "small_text": [],
         },
@@ -390,6 +396,9 @@ def build_default_config() -> dict[str, Any]:
             "preparing_color": "#E59A24",
             "arrived_color": "#43B581",
             "cancelled_color": "#E05252",
+            "preparing_description": "",
+            "arrived_description": "",
+            "cancelled_description": "",
         },
         "lines": lines,
     }

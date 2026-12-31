@@ -49,11 +49,44 @@ def _parse_iso_epoch(iso_str: str) -> int | None:
         return None
 
 
+DOCKING_ACCESS_LABELS: dict[str, str] = {
+    "all": "Open to all",
+    "squadron": "Squadron only",
+    "friends": "Friends only",
+    "squadronfriends": "Squadron & friends",
+    "none": "Closed",
+}
+
+
+def format_docking_status(access: str = "", allow_notorious: bool | None = None) -> str:
+    key = (access or "").strip().lower()
+    if not key:
+        return "Open (default)"
+    label = DOCKING_ACCESS_LABELS.get(key, access.strip().title())
+    if key != "none" and allow_notorious is False:
+        return f"{label} (no notorious)"
+    if key != "none" and allow_notorious is True:
+        return f"{label} (notorious allowed)"
+    return label
+
+
+def _format_custom_description(template: str, fallback: str, values: dict[str, str]) -> str:
+    raw = (template or "").strip()
+    if not raw:
+        return fallback
+    try:
+        return raw.format_map({k: v for k, v in values.items()})
+    except Exception:
+        return raw
+
+
 def _build_footer(owner: str) -> str:
-    now_local = datetime.now().strftime("%H:%M:%S")
-    now_utc = datetime.now(timezone.utc).strftime("%H:%M:%S")
+    now_utc_dt = datetime.now(timezone.utc)
+    now_date = now_utc_dt.strftime("%d-%m-%Y")
+    now_utc = now_utc_dt.strftime("%H:%M")
+    now_local = datetime.now().strftime("%H:%M")
     owner_txt = owner.strip() if owner and owner.strip() else "Unregistered"
-    return f"Local: {now_local}  •  In-Game (UTC): {now_utc}  •  Owner: CMDR {owner_txt}"
+    return f"{now_date}  •  Galactic: {now_utc} UTC  •  Local: {now_local}  •  CMDR {owner_txt}"
 
 
 def _resolve_image_source(custom_value: str, default_filename: str) -> tuple[str | None, Path | None]:
@@ -93,6 +126,7 @@ def build_preparing_embed(
     departure_iso: str = "",
     owner: str = "",
     color: str | int | None = None,
+    custom_description: str = "",
 ) -> dict[str, Any]:
     name = carrier_name.strip() or "Fleet Carrier"
     code = carrier_callsign.strip() or "FC-000"
@@ -106,16 +140,19 @@ def build_preparing_embed(
         lockdown_val = f"<t:{lockdown_epoch}:R>  (<t:{lockdown_epoch}:T>)"
     else:
         eta_val = "Waiting for jump timer"
-        lockdown_val = "Approx. 3m 20s prior to departure"
+        lockdown_val = "Approx. 3m 20s before departure"
+
+    default_desc = f"**{name} ({code})** is preparing to jump. Docked commanders should secure ships before pad lockdown."
+    desc = _format_custom_description(
+        custom_description,
+        default_desc,
+        {"name": name, "code": code, "depart": dep, "dest": dst, "system": dep, "owner": owner or "Unregistered"},
+    )
 
     return {
-        "author": {"name": "FLIGHT DECK DISPATCH  •  HYPERSPACE NOTICE"},
-        "title": f"Frame Shift Drive Charging — {name} ({code})",
-        "description": (
-            f"Fleet Carrier **{name} ({code})** is preparing to initiate a Hyperspace jump. "
-            "All docked commanders are advised to secure vessels, complete cargo transfers, "
-            "and prepare for pre-jump pad lockdown."
-        ),
+        "author": {"name": "Fleet Carrier Management  •  PREPARING TO JUMP"},
+        "title": f"{name} ({code})",
+        "description": desc,
         "color": _parse_hex_color(color, 0xE59A24),
         "fields": [
             {"name": "Departing From", "value": f"`{dep}`", "inline": True},
@@ -136,29 +173,37 @@ def build_arrived_embed(
     fuel_level: int | None = None,
     owner: str = "",
     color: str | int | None = None,
+    docking_access: str = "",
+    allow_notorious: bool | None = None,
+    custom_description: str = "",
 ) -> dict[str, Any]:
     name = carrier_name.strip() or "Fleet Carrier"
     code = carrier_callsign.strip() or "FC-000"
     sys_name = system.strip() or "Unknown System"
-    loc_val = f"`{sys_name}`" + (f"\nOrbiting: **{body.strip()}**" if body and body.strip() else "")
+    body_clean = body.strip() if body else ""
+    loc_val = f"`{sys_name}`" + (f"\nOrbiting: **{body_clean}**" if body_clean else "")
+    dock_val = format_docking_status(docking_access, allow_notorious)
 
     fields = [
         {"name": "Current Position", "value": loc_val, "inline": True},
-        {"name": "Docking Status", "value": "Docking pads open", "inline": True},
+        {"name": "Docking Status", "value": dock_val, "inline": True},
     ]
     if fuel_level is not None and fuel_level >= 0:
         fields.append(
             {"name": "Tritium Reserve", "value": f"`{fuel_level} / 1000 t`", "inline": True}
         )
 
+    default_desc = f"**{name} ({code})** has arrived in `{sys_name}`."
+    desc = _format_custom_description(
+        custom_description,
+        default_desc,
+        {"name": name, "code": code, "system": sys_name, "body": body_clean, "owner": owner or "Unregistered"},
+    )
+
     return {
-        "author": {"name": "LONG-RANGE SENSORS  •  ARRIVAL CONFIRMED"},
-        "title": f"Carrier Exit Detected — {name} ({code})",
-        "description": (
-            f"Navigational sensors detect a heavy Hyperspace wake collapsing on radar. "
-            f"**{name} ({code})** has completed its jump and stabilized in orbit. "
-            "Docking clearance and flight deck services are now resuming."
-        ),
+        "author": {"name": "Fleet Carrier Management  •  ARRIVED"},
+        "title": f"{name} ({code})",
+        "description": desc,
         "color": _parse_hex_color(color, 0x43B581),
         "fields": fields,
         "footer": {"text": _build_footer(owner)},
@@ -172,17 +217,21 @@ def build_cancelled_embed(
     system: str,
     owner: str = "",
     color: str | int | None = None,
+    custom_description: str = "",
 ) -> dict[str, Any]:
     name = carrier_name.strip() or "Fleet Carrier"
     code = carrier_callsign.strip() or "FC-000"
     sys_name = system.strip() or "Unknown System"
+    default_desc = f"Jump cancelled for **{name} ({code})**. Remaining in `{sys_name}`."
+    desc = _format_custom_description(
+        custom_description,
+        default_desc,
+        {"name": name, "code": code, "system": sys_name, "owner": owner or "Unregistered"},
+    )
     return {
-        "author": {"name": "FLIGHT DECK DISPATCH  •  JUMP ABORTED"},
-        "title": f"Jump Sequence Cancelled — {name} ({code})",
-        "description": (
-            f"The scheduled Hyperspace jump for **{name} ({code})** has been cancelled by Command. "
-            f"The carrier remains stationary in `{sys_name}` with docking pads open."
-        ),
+        "author": {"name": "Fleet Carrier Management  •  JUMP CANCELLED"},
+        "title": f"{name} ({code})",
+        "description": desc,
         "color": _parse_hex_color(color, 0xE05252),
         "footer": {"text": _build_footer(owner)},
         "timestamp": datetime.now(timezone.utc).isoformat(),

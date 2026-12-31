@@ -3,7 +3,7 @@
 
 #define MyAppName "ED System Panel"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.0.2"
+  #define MyAppVersion "1.0.3"
 #endif
 #define MyAppExeName "ED_System_Panel.exe"
 
@@ -22,7 +22,7 @@ DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=installer_out
-OutputBaseFilename=ED_System_Panel_Setup_v{#MyAppVersion}
+OutputBaseFilename=ED System Panel Setup
 SetupIconFile=assets\app_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma2

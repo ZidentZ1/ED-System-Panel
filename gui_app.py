@@ -1949,6 +1949,7 @@ class EDDiscordRPCWindow(QMainWindow):
                     departure_iso=str(ev.get("departure_iso", "")),
                     owner=owner,
                     color=str(wh.get("preparing_color", "#E59A24")),
+                    custom_description=str(wh.get("preparing_description", "")),
                 )
                 send_carrier_webhook_async(
                     wh_url,
@@ -1975,6 +1976,9 @@ class EDDiscordRPCWindow(QMainWindow):
                     fuel_level=fuel_i,
                     owner=owner,
                     color=str(wh.get("arrived_color", "#43B581")),
+                    docking_access=str(ev.get("docking_access", "") or st.carrier_docking_access),
+                    allow_notorious=ev.get("allow_notorious", st.carrier_allow_notorious),
+                    custom_description=str(wh.get("arrived_description", "")),
                 )
                 send_carrier_webhook_async(
                     wh_url,
@@ -1994,6 +1998,7 @@ class EDDiscordRPCWindow(QMainWindow):
                     system=str(ev.get("system", "") or st.system),
                     owner=owner,
                     color=str(wh.get("cancelled_color", "#E05252")),
+                    custom_description=str(wh.get("cancelled_description", "")),
                 )
                 send_carrier_webhook_async(
                     wh_url,
@@ -2186,6 +2191,26 @@ class EDDiscordRPCWindow(QMainWindow):
         col_row.addStretch(1)
         cl.addLayout(col_row)
 
+        desc_title = QLabel("Custom embed descriptions (optional)")
+        desc_title.setObjectName("cardTitle")
+        cl.addWidget(desc_title)
+        desc_note = QLabel("Leave blank for concise defaults. Placeholders: {name}, {code}, {system}, {depart}, {dest}, {body}, {owner}")
+        desc_note.setObjectName("muted")
+        desc_note.setWordWrap(True)
+        cl.addWidget(desc_note)
+
+        self.wh_prep_desc_edit = QLineEdit(str(wh.get("preparing_description", "")))
+        self.wh_prep_desc_edit.setPlaceholderText("Preparing: **{name} ({code})** is preparing to jump...")
+        cl.addWidget(self.wh_prep_desc_edit)
+
+        self.wh_arr_desc_edit = QLineEdit(str(wh.get("arrived_description", "")))
+        self.wh_arr_desc_edit.setPlaceholderText("Arrived: **{name} ({code})** has arrived in `{system}`.")
+        cl.addWidget(self.wh_arr_desc_edit)
+
+        self.wh_can_desc_edit = QLineEdit(str(wh.get("cancelled_description", "")))
+        self.wh_can_desc_edit.setPlaceholderText("Cancelled: Jump cancelled for **{name} ({code})**.")
+        cl.addWidget(self.wh_can_desc_edit)
+
         br = QHBoxLayout()
         self._wh_status_lbl = QLabel("")
         self._wh_status_lbl.setStyleSheet("color: #6CC98E; font-size: 13px; font-weight: 500;")
@@ -2234,6 +2259,9 @@ class EDDiscordRPCWindow(QMainWindow):
             "preparing_color": self.wh_prep_color_edit.text().strip() or "#E59A24",
             "arrived_color": self.wh_arr_color_edit.text().strip() or "#43B581",
             "cancelled_color": self.wh_can_color_edit.text().strip() or "#E05252",
+            "preparing_description": self.wh_prep_desc_edit.text().strip(),
+            "arrived_description": self.wh_arr_desc_edit.text().strip(),
+            "cancelled_description": self.wh_can_desc_edit.text().strip(),
         }
         self.config_mgr.save()
         stamp = datetime.now().strftime("%H:%M:%S")
@@ -2269,6 +2297,7 @@ class EDDiscordRPCWindow(QMainWindow):
             departure_iso=dep_iso,
             owner=owner,
             color=self.wh_prep_color_edit.text().strip(),
+            custom_description=self.wh_prep_desc_edit.text().strip(),
         )
         self._wh_status_lbl.setStyleSheet("color: #EFC476; font-size: 13px; font-weight: 500;")
         self._wh_status_lbl.setText("Sending test preparing embed…")
@@ -2299,6 +2328,9 @@ class EDDiscordRPCWindow(QMainWindow):
             fuel_level=st.carrier_fuel if st.carrier_fuel >= 0 else 842,
             owner=owner,
             color=self.wh_arr_color_edit.text().strip(),
+            docking_access=st.carrier_docking_access or "all",
+            allow_notorious=st.carrier_allow_notorious,
+            custom_description=self.wh_arr_desc_edit.text().strip(),
         )
         self._wh_status_lbl.setStyleSheet("color: #6CC98E; font-size: 13px; font-weight: 500;")
         self._wh_status_lbl.setText("Sending test arrival embed…")
@@ -2327,6 +2359,7 @@ class EDDiscordRPCWindow(QMainWindow):
             system=st.system or "Shinrarta Dezhra",
             owner=owner,
             color=self.wh_can_color_edit.text().strip(),
+            custom_description=self.wh_can_desc_edit.text().strip(),
         )
         self._wh_status_lbl.setStyleSheet("color: #E06C6C; font-size: 13px; font-weight: 500;")
         self._wh_status_lbl.setText("Sending test cancelled embed…")
