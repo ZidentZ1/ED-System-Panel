@@ -89,7 +89,7 @@ from sound_manager import (
     SoundManager,
     describe_sound,
 )
-from update_checker import APP_VERSION, RELEASES_PAGE_URL, check_for_update
+from update_checker import APP_VERSION, RELEASES_PAGE_URL, check_for_update, download_update
 from webhook_client import (
     build_arrived_embed,
     build_cancelled_embed,
@@ -852,6 +852,8 @@ class EDDiscordRPCWindow(QMainWindow):
     log_signal = Signal(str)
     rpc_status_signal = Signal(str, bool)
     update_check_signal = Signal(dict, bool)
+    update_download_progress_signal = Signal(int, int)
+    update_download_done_signal = Signal(str, str)
 
     PAGE_META = [
         ("Live Preview", "Real-time Discord Rich Presence card preview"),
@@ -908,7 +910,13 @@ class EDDiscordRPCWindow(QMainWindow):
         self.log_signal.connect(self._append_log_ui)
         self.rpc_status_signal.connect(self._on_rpc_status_ui)
         self.update_check_signal.connect(self._on_update_check_result)
+        self.update_download_progress_signal.connect(self._on_update_download_progress)
+        self.update_download_done_signal.connect(self._on_update_download_done)
         self._latest_release_url = RELEASES_PAGE_URL
+        self._latest_download_url = ""
+        self._latest_asset_name = ""
+        self._latest_version_str = APP_VERSION
+        self._downloading_update = False
 
         # Shell: full-width top-nav layout (no left sidebar)
         root = QWidget()
@@ -1054,11 +1062,11 @@ class EDDiscordRPCWindow(QMainWindow):
         self.update_banner_lbl = QLabel("")
         self.update_banner_lbl.setStyleSheet("color: #EFC476; font-size: 13px; font-weight: 600;")
         ubl.addWidget(self.update_banner_lbl, 1)
-        ub_dl = QPushButton("Download")
-        ub_dl.setObjectName("accentBtn")
-        ub_dl.setCursor(Qt.CursorShape.PointingHandCursor)
-        ub_dl.clicked.connect(lambda: webbrowser.open(self._latest_release_url))
-        ubl.addWidget(ub_dl)
+        self.ub_dl_btn = QPushButton("Download")
+        self.ub_dl_btn.setObjectName("accentBtn")
+        self.ub_dl_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.ub_dl_btn.clicked.connect(self._start_update_download)
+        ubl.addWidget(self.ub_dl_btn)
         ub_x = QPushButton("Dismiss")
         ub_x.setObjectName("sbActionBtn")
         ub_x.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -2577,10 +2585,10 @@ class EDDiscordRPCWindow(QMainWindow):
         self._update_status_lbl = QLabel(f"Current version: v{APP_VERSION}")
         self._update_status_lbl.setStyleSheet("color: #A0A0AF; font-size: 13px; font-weight: 500;")
         ucl.addWidget(self._update_status_lbl, 1)
-        self._update_dl_btn = QPushButton("Open Release")
+        self._update_dl_btn = QPushButton("Download Update")
         self._update_dl_btn.setObjectName("accentBtn")
         self._update_dl_btn.setVisible(False)
-        self._update_dl_btn.clicked.connect(lambda: webbrowser.open(self._latest_release_url))
+        self._update_dl_btn.clicked.connect(self._start_update_download)
         ucl.addWidget(self._update_dl_btn)
         uchk_b = QPushButton("Check for updates")
         uchk_b.clicked.connect(lambda: self._run_update_check(manual=True))
@@ -3218,6 +3226,9 @@ class EDDiscordRPCWindow(QMainWindow):
         url = str(res.get("url", RELEASES_PAGE_URL))
         err = str(res.get("error", ""))
         self._latest_release_url = url
+        self._latest_download_url = str(res.get("download_url", "") or "")
+        self._latest_asset_name = str(res.get("asset_name", "") or "")
+        self._latest_version_str = latest
 
         if ok and avail:
             self.update_banner_lbl.setText(f"New version available: v{latest}  (current: v{APP_VERSION})")
@@ -3251,6 +3262,88 @@ class EDDiscordRPCWindow(QMainWindow):
                 self._update_status_lbl.setStyleSheet("color: #E06C6C; font-size: 13px; font-weight: 500;")
                 self._update_status_lbl.setText(f"Could not check updates ({err or 'offline'})")
             self._append_log_ui(f"Update check failed: {err}")
+
+    def _start_update_download(self) -> None:
+        if self._downloading_update:
+            return
+        if not self._latest_download_url:
+            webbrowser.open(self._latest_release_url)
+            return
+        self._downloading_update = True
+        if hasattr(self, "ub_dl_btn"):
+            self.ub_dl_btn.setEnabled(False)
+            self.ub_dl_btn.setText("Downloading…")
+        if hasattr(self, "_update_dl_btn"):
+            self._update_dl_btn.setEnabled(False)
+            self._update_dl_btn.setText("Downloading…")
+        self.update_banner_lbl.setText(f"Downloading v{self._latest_version_str}…")
+        self.update_banner.setVisible(True)
+        if hasattr(self, "_update_status_lbl"):
+            self._update_status_lbl.setStyleSheet("color: #EFC476; font-size: 13px; font-weight: 600;")
+            self._update_status_lbl.setText(f"Downloading v{self._latest_version_str}…")
+        self._append_log_ui(f"Downloading update v{self._latest_version_str} from GitHub…")
+
+        url = self._latest_download_url
+        name = self._latest_asset_name
+
+        def worker() -> None:
+            try:
+                path = download_update(
+                    url,
+                    name,
+                    progress_cb=lambda done, total: self.update_download_progress_signal.emit(done, total),
+                )
+                self.update_download_done_signal.emit(str(path), "")
+            except Exception as exc:
+                self.update_download_done_signal.emit("", str(exc))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_update_download_progress(self, downloaded: int, total: int) -> None:
+        if total > 0:
+            pct = min(100, int(round(downloaded * 100 / total)))
+            done_mb = downloaded / (1024 * 1024)
+            total_mb = total / (1024 * 1024)
+            msg = f"Downloading v{self._latest_version_str}… {pct}% ({done_mb:.1f} / {total_mb:.1f} MB)"
+        else:
+            done_mb = downloaded / (1024 * 1024)
+            msg = f"Downloading v{self._latest_version_str}… ({done_mb:.1f} MB)"
+        self.update_banner_lbl.setText(msg)
+        if hasattr(self, "_update_status_lbl"):
+            self._update_status_lbl.setText(msg)
+
+    def _on_update_download_done(self, file_path: str, error: str) -> None:
+        self._downloading_update = False
+        if hasattr(self, "ub_dl_btn"):
+            self.ub_dl_btn.setEnabled(True)
+            self.ub_dl_btn.setText("Download")
+        if hasattr(self, "_update_dl_btn"):
+            self._update_dl_btn.setEnabled(True)
+            self._update_dl_btn.setText("Download Update")
+
+        if error or not file_path:
+            msg = f"Download failed ({error or 'unknown error'}). Try again or check GitHub."
+            self.update_banner_lbl.setText(msg)
+            if hasattr(self, "_update_status_lbl"):
+                self._update_status_lbl.setStyleSheet("color: #E06C6C; font-size: 13px; font-weight: 500;")
+                self._update_status_lbl.setText(msg)
+            self._append_log_ui(f"Update download failed: {error}")
+            return
+
+        self._append_log_ui(f"Update downloaded: {file_path}")
+        if sys.platform == "win32":
+            try:
+                self.update_banner_lbl.setText(f"Launching installer for v{self._latest_version_str}…")
+                os.startfile(file_path)  # type: ignore[attr-defined]
+                QTimer.singleShot(400, self._quit_app)
+                return
+            except Exception as exc:
+                self._append_log_ui(f"Could not auto-launch installer: {exc}")
+        QMessageBox.information(
+            self,
+            "Update downloaded",
+            f"Saved installer to:\n{file_path}\n\nRun it to complete the update.",
+        )
 
     def _refresh_health_check(self, show_feedback: bool = False) -> None:
         jdir = self.watcher.journal_dir
