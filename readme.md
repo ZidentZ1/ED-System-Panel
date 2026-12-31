@@ -18,8 +18,7 @@ A lightweight Windows companion app for **Elite Dangerous** built with Python an
 
 
 ## Installation & Quick Setup
-- **Windows Installer (recommended):** Download **`ED_System_Panel_Setup_v1.0.2.exe`** from [Releases](../../releases/latest), run it, choose any drive/folder, and launch from the Start Menu or Desktop shortcut. Existing `config.json` files are never overwritten on upgrade.
-- **Portable ZIP (`EDSP.zip`):** Extract the `.exe`, `assets/`, `sounds/`, and default `config.json` anywhere and launch directly. A default `config.json` with pre-filled Art Asset keys and the built-in Discord App ID is included for first-time setup — if you're updating an existing folder, skip overwriting your existing `config.json` to keep your personal settings.
+- **Windows Installer (recommended):** Download **`ED_System_Panel_Setup.exe`** from [Releases](../../releases/latest), run it, choose any drive/folder, and launch from the Start Menu or Desktop shortcut. Existing `config.json` files are never overwritten on upgrade.
 
 All user configuration lives in `config.json` inside the app's executable directory.
 
