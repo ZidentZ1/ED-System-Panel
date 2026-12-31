@@ -33,6 +33,6 @@ All user configuration lives in `config.json` inside the app's executable direct
 1. Install **Python 3.10+** (check **Add Python to PATH**) and free **[Inno Setup 6](https://jrsoftware.org/isdl.php)**.
 2. Extract the source zip and run:
    - **`build_exe.bat`** to compile `dist\ED_System_Panel.exe`
-   - **`build_installer.bat`** to compile `installer_out\ED_System_Panel_Setup_v1.0.2.exe`
+   - **`build_installer.bat`** to compile `installer_out\ED_System_Panel_Setup.exe
 
 *(Or push a `v*` tag to GitHub and `.github/workflows/release.yml` builds and attaches both `.exe` files automatically.)*
