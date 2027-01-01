@@ -162,6 +162,7 @@ class GameState:
     carrier_callsign: str = ""
     carrier_fuel: int = 0
     carrier_destination: str = ""
+    carrier_dest_body: str = ""
     carrier_docking_access: str = ""
     carrier_allow_notorious: bool | None = None
     docked_on_own_carrier: bool = False
@@ -362,6 +363,8 @@ class JournalWatcher:
         self._carrier_backfilled: bool = False
         self._personal_carrier_id: int | None = None
         self._sq_carrier_id: int | None = None
+        self._carrier_jump_pending: bool = False
+        self._last_carrier_arrived_ts: float = 0.0
         self._visited_systems: set[str] = set()
         self._low_fuel_alerted: bool = False
         self._cargo_full_alerted: bool = False
@@ -765,10 +768,13 @@ class JournalWatcher:
             cid = ev.get("CarrierID")
             is_sq = ctype == "SquadronCarrier" or (isinstance(cid, int) and cid == self._sq_carrier_id)
             dest = str(ev.get("SystemName", "")).strip()
+            dest_body = str(ev.get("Body", "")).strip()
             if is_sq:
                 self.state.sq_carrier_destination = dest
             else:
                 self.state.carrier_destination = dest
+                self.state.carrier_dest_body = dest_body
+                self._carrier_jump_pending = True
                 self._emit(
                     "carrier_jump_request",
                     name=self.state.carrier_name,
@@ -787,6 +793,8 @@ class JournalWatcher:
                 self.state.sq_carrier_destination = ""
             else:
                 self.state.carrier_destination = ""
+                self.state.carrier_dest_body = ""
+                self._carrier_jump_pending = False
                 self._emit(
                     "carrier_jump_cancelled",
                     name=self.state.carrier_name,
@@ -794,27 +802,59 @@ class JournalWatcher:
                     system=self.state.system,
                     owner=self.state.commander,
                 )
+        elif etype == "CarrierLocation":
+            ctype = str(ev.get("CarrierType", ""))
+            cid = ev.get("CarrierID")
+            is_sq = ctype == "SquadronCarrier" or (isinstance(cid, int) and cid == self._sq_carrier_id)
+            if not is_sq and self._carrier_jump_pending:
+                new_sys = str(ev.get("StarSystem", self.state.carrier_destination or self.state.system)).strip()
+                dest_body = self.state.carrier_dest_body
+                self._carrier_jump_pending = False
+                self.state.carrier_destination = ""
+                self.state.carrier_dest_body = ""
+                if (now - self._last_carrier_arrived_ts) >= 30.0:
+                    self._last_carrier_arrived_ts = now
+                    self._emit(
+                        "carrier_jump_arrived",
+                        name=self.state.carrier_name,
+                        callsign=self.state.carrier_callsign,
+                        system=new_sys,
+                        body=dest_body,
+                        fuel_level=self.state.carrier_fuel if self.state.carrier_fuel >= 0 else None,
+                        docking_access=self.state.carrier_docking_access,
+                        allow_notorious=self.state.carrier_allow_notorious,
+                        owner=self.state.commander,
+                    )
+                    self._emit("sound", key="carrier_jump")
         elif etype == "CarrierJump":
+            ctype = str(ev.get("CarrierType", ""))
+            cid = ev.get("CarrierID")
+            is_sq = ctype == "SquadronCarrier" or (isinstance(cid, int) and cid == self._sq_carrier_id)
             new_sys = str(ev.get("StarSystem", self.state.system)).strip()
             self.state.system = new_sys
-            self.state.carrier_destination = ""
             if ev.get("Docked"):
                 self.state.docked = True
                 self.state.station_type = "FleetCarrier"
                 self.state.station = ev.get("StationName", self.state.station)
                 self._update_own_carrier_flag()
-            self._emit(
-                "carrier_jump_arrived",
-                name=self.state.carrier_name,
-                callsign=self.state.carrier_callsign,
-                system=new_sys,
-                body=str(ev.get("Body", "")),
-                fuel_level=self.state.carrier_fuel if self.state.carrier_fuel >= 0 else None,
-                docking_access=self.state.carrier_docking_access,
-                allow_notorious=self.state.carrier_allow_notorious,
-                owner=self.state.commander,
-            )
-            self._emit("sound", key="carrier_jump")
+            if not is_sq:
+                self._carrier_jump_pending = False
+                self.state.carrier_destination = ""
+                self.state.carrier_dest_body = ""
+                if (now - self._last_carrier_arrived_ts) >= 30.0:
+                    self._last_carrier_arrived_ts = now
+                    self._emit(
+                        "carrier_jump_arrived",
+                        name=self.state.carrier_name,
+                        callsign=self.state.carrier_callsign,
+                        system=new_sys,
+                        body=str(ev.get("Body", "")),
+                        fuel_level=self.state.carrier_fuel if self.state.carrier_fuel >= 0 else None,
+                        docking_access=self.state.carrier_docking_access,
+                        allow_notorious=self.state.carrier_allow_notorious,
+                        owner=self.state.commander,
+                    )
+                    self._emit("sound", key="carrier_jump")
         elif etype == "NavRouteClear":
             self._route_systems = []
             self.state.route_destination = ""
