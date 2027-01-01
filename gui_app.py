@@ -89,7 +89,7 @@ from sound_manager import (
     SoundManager,
     describe_sound,
 )
-from update_checker import APP_VERSION, RELEASES_PAGE_URL, check_for_update, download_update
+from update_checker import APP_VERSION, RELEASES_PAGE_URL, check_for_update, download_update, write_update_applier_script
 from webhook_client import (
     build_arrived_embed,
     build_cancelled_embed,
@@ -915,8 +915,11 @@ class EDDiscordRPCWindow(QMainWindow):
         self._latest_release_url = RELEASES_PAGE_URL
         self._latest_download_url = ""
         self._latest_asset_name = ""
+        self._latest_asset_kind = ""
         self._latest_version_str = APP_VERSION
         self._downloading_update = False
+        self._pending_update_path = ""
+        self._pending_update_kind = ""
 
         # Shell: full-width top-nav layout (no left sidebar)
         root = QWidget()
@@ -3228,6 +3231,7 @@ class EDDiscordRPCWindow(QMainWindow):
         self._latest_release_url = url
         self._latest_download_url = str(res.get("download_url", "") or "")
         self._latest_asset_name = str(res.get("asset_name", "") or "")
+        self._latest_asset_kind = str(res.get("asset_kind", "") or "")
         self._latest_version_str = latest
 
         if ok and avail:
@@ -3263,8 +3267,72 @@ class EDDiscordRPCWindow(QMainWindow):
                 self._update_status_lbl.setText(f"Could not check updates ({err or 'offline'})")
             self._append_log_ui(f"Update check failed: {err}")
 
+    def _apply_pending_update(self) -> None:
+        file_path = self._pending_update_path
+        if not file_path or not Path(file_path).exists():
+            self._pending_update_path = ""
+            self._start_update_download()
+            return
+        kind = self._pending_update_kind
+        if sys.platform != "win32":
+            QMessageBox.information(
+                self,
+                "Update ready",
+                f"Downloaded update to:\n{file_path}\n\nReplace your executable manually to complete the update.",
+            )
+            return
+        if kind == "installer":
+            try:
+                self.update_banner_lbl.setText(f"Launching installer for v{self._latest_version_str}…")
+                os.startfile(file_path)  # type: ignore[attr-defined]
+                QTimer.singleShot(400, self._quit_app)
+                return
+            except Exception as exc:
+                self._append_log_ui(f"Could not launch installer: {exc}")
+                return
+        if not getattr(sys, "frozen", False):
+            QMessageBox.information(
+                self,
+                "Update downloaded (dev mode)",
+                f"Running from Python source, so the executable won't be overwritten.\n\nDownloaded file:\n{file_path}",
+            )
+            return
+        try:
+            bat_path = write_update_applier_script(
+                downloaded_exe=Path(file_path),
+                target_exe=Path(sys.executable),
+                pid=os.getpid(),
+            )
+            clean_env = os.environ.copy()
+            for k in ("_MEIPASS2", "PYTHONHOME", "PYTHONPATH"):
+                clean_env.pop(k, None)
+            clean_env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)
+            subprocess.Popen(
+                ["cmd.exe", "/c", str(bat_path)],
+                env=clean_env,
+                creationflags=flags,
+                close_fds=True,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            self._append_log_ui(f"Restarting to apply v{self._latest_version_str}…")
+            self.update_banner_lbl.setText(f"Restarting to apply v{self._latest_version_str}…")
+            QTimer.singleShot(250, self._quit_app)
+        except Exception as exc:
+            self._append_log_ui(f"Failed to restart for update: {exc}")
+            QMessageBox.warning(
+                self,
+                "Update restart failed",
+                f"Could not start update helper:\n{exc}\n\nYou can manually replace ED_System_Panel.exe with:\n{file_path}",
+            )
+
     def _start_update_download(self) -> None:
         if self._downloading_update:
+            return
+        if self._pending_update_path and Path(self._pending_update_path).exists():
+            self._apply_pending_update()
             return
         if not self._latest_download_url:
             webbrowser.open(self._latest_release_url)
@@ -3330,20 +3398,22 @@ class EDDiscordRPCWindow(QMainWindow):
             self._append_log_ui(f"Update download failed: {error}")
             return
 
-        self._append_log_ui(f"Update downloaded: {file_path}")
-        if sys.platform == "win32":
-            try:
-                self.update_banner_lbl.setText(f"Launching installer for v{self._latest_version_str}…")
-                os.startfile(file_path)  # type: ignore[attr-defined]
-                QTimer.singleShot(400, self._quit_app)
-                return
-            except Exception as exc:
-                self._append_log_ui(f"Could not auto-launch installer: {exc}")
-        QMessageBox.information(
-            self,
-            "Update downloaded",
-            f"Saved installer to:\n{file_path}\n\nRun it to complete the update.",
-        )
+        self._pending_update_path = file_path
+        self._pending_update_kind = self._latest_asset_kind or "exe"
+        self._append_log_ui(f"Update v{self._latest_version_str} ready (restart to apply): {file_path}")
+        msg = f"Update v{self._latest_version_str} downloaded — restart to apply"
+        self.update_banner_lbl.setText(msg)
+        self.update_banner.setVisible(True)
+        if hasattr(self, "ub_dl_btn"):
+            self.ub_dl_btn.setEnabled(True)
+            self.ub_dl_btn.setText("Restart to Update")
+        if hasattr(self, "_update_status_lbl"):
+            self._update_status_lbl.setStyleSheet("color: #6CE0A0; font-size: 13px; font-weight: 600;")
+            self._update_status_lbl.setText(msg)
+        if hasattr(self, "_update_dl_btn"):
+            self._update_dl_btn.setEnabled(True)
+            self._update_dl_btn.setText("Restart to Update")
+            self._update_dl_btn.setVisible(True)
 
     def _refresh_health_check(self, show_feedback: bool = False) -> None:
         jdir = self.watcher.journal_dir
